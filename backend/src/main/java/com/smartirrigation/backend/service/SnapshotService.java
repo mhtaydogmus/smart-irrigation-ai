@@ -1,6 +1,8 @@
 package com.smartirrigation.backend.service;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Locale;
 import java.util.Optional;
@@ -14,9 +16,11 @@ import com.smartirrigation.backend.dto.CaptureResponse;
 import com.smartirrigation.backend.dto.IrrigationDecision;
 import com.smartirrigation.backend.dto.MqttDispatch;
 import com.smartirrigation.backend.dto.SnapshotResult;
+import com.smartirrigation.backend.entity.ScanResult;
 import com.smartirrigation.backend.exception.AiServiceException;
 import com.smartirrigation.backend.exception.NoImageAvailableException;
 import com.smartirrigation.backend.exception.SystemBusyException;
+import com.smartirrigation.backend.repository.ScanResultRepository;
 import com.smartirrigation.backend.state.LockHandle;
 import com.smartirrigation.backend.store.SnapshotStore;
 
@@ -31,17 +35,20 @@ public class SnapshotService {
     private final SystemStateService systemStateService;
     private final DecisionEngineService decisionEngineService;
     private final MqttPublisherService mqttPublisherService;
+    private final ScanResultRepository scanResultRepository;
 
     public SnapshotService(EdgeVisionClient edgeVisionClient,
-                           SnapshotStore snapshotStore,
-                           SystemStateService systemStateService,
-                           DecisionEngineService decisionEngineService,
-                           MqttPublisherService mqttPublisherService) {
+            SnapshotStore snapshotStore,
+            SystemStateService systemStateService,
+            DecisionEngineService decisionEngineService,
+            MqttPublisherService mqttPublisherService,
+            ScanResultRepository scanResultRepository) {
         this.edgeVisionClient = edgeVisionClient;
         this.snapshotStore = snapshotStore;
         this.systemStateService = systemStateService;
         this.decisionEngineService = decisionEngineService;
         this.mqttPublisherService = mqttPublisherService;
+        this.scanResultRepository = scanResultRepository;
     }
 
     public SnapshotResult takeSnapshot() {
@@ -82,6 +89,7 @@ public class SnapshotService {
         snapshotStore.save(capture);
 
         IrrigationDecision decision = decisionEngineService.decide(capture.stressType());
+        saveScanResult(capture, decision);
         MqttDispatch dispatch = mqttPublisherService.publish(decision);
 
         return new SnapshotResult(
@@ -102,6 +110,25 @@ public class SnapshotService {
                 LATEST_IMAGE_URL);
     }
 
+    private void saveScanResult(CaptureResponse capture, IrrigationDecision decision) {
+        try {
+            LocalDateTime capturedAt = capture.capturedAt() == null
+                    ? LocalDateTime.now(ZoneOffset.UTC)
+                    : LocalDateTime.ofInstant(capture.capturedAt(), ZoneOffset.UTC);
+            scanResultRepository.save(new ScanResult(
+                    capture.fileName(),
+                    capture.stressType() == null ? "unknown" : capture.stressType(),
+                    capture.confidence(),
+                    capture.inferenceSource() == null ? "unknown" : capture.inferenceSource(),
+                    capturedAt,
+                    decision.diagnosis(),
+                    decision.dosageMl(),
+                    decision.valveSec()));
+        } catch (Exception e) {
+            log.error("Failed to save scan result, scan continues", e);
+        }
+    }
+
     private static void printSummary(ScanTrigger trigger, SnapshotResult r, boolean released) {
         String action = switch (r.mqttStatus()) {
             case SKIPPED -> "No irrigation required";
@@ -110,7 +137,8 @@ public class SnapshotService {
             case FAILED -> "[MQTT FAILED, broker unreachable] " + r.mqttPayload();
         };
         String diagnosis = "%s [label: %s] (%.1f%% confidence, %s inference)".formatted(
-                r.diagnosis(), r.stressType(), r.confidence() * 100, r.inferenceSource() == null ? "unknown" : r.inferenceSource());
+                r.diagnosis(), r.stressType(), r.confidence() * 100,
+                r.inferenceSource() == null ? "unknown" : r.inferenceSource());
         String lock = released ? "BUSY -> IDLE" : "BUSY -> IDLE (already reset by failsafe)";
 
         log.info("""
