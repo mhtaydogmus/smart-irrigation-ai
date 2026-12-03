@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef} from "react";
 
 import {
   Sprout,
@@ -25,12 +25,17 @@ import SettingsPage from "./pages/Settings";
 
 import {
   takeSnapshot,
+  analyzeImage,
   getLatestImageUrl
 } from "./services/api";
 
 import "./App.css";
 
 function App() {
+
+  const videoRef = useRef(null);
+const streamRef = useRef(null);
+const [cameraOpen, setCameraOpen] = useState(false);
 
   const [activePage, setActivePage] = useState("Overview");
 
@@ -93,7 +98,113 @@ useEffect(() => {
 
     }
   }
+  // Kamera açıldığında görüntüyü video alanına bağla.
+useEffect(() => {
+  if (cameraOpen && videoRef.current) {
+    videoRef.current.srcObject = streamRef.current;
+  }
+}, [cameraOpen]);
 
+// Sayfa kapanırken kamerayı serbest bırak.
+useEffect(() => {
+  return () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+  };
+}, []);
+
+async function openCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: true
+    });
+
+    streamRef.current = stream;
+    setCameraOpen(true);
+    setError("");
+  } catch (err) {
+    setError(`Kamera açılamadı: ${err.message}`);
+  }
+}
+
+function closeCamera() {
+  streamRef.current?.getTracks().forEach((track) => track.stop());
+  streamRef.current = null;
+  setCameraOpen(false);
+}
+
+function captureCamera() {
+  const video = videoRef.current;
+
+  if (!video || !video.videoWidth) {
+    setError("Kamera görüntüsü henüz hazır değil.");
+    return;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  const context = canvas.getContext("2d");
+  context.drawImage(video, 0, 0);
+
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      setError("Fotoğraf çekilemedi.");
+      return;
+    }
+
+    const file = new File([blob], "camera.jpg", {
+      type: "image/jpeg"
+    });
+
+    // Mevcut fotoğraf yükleme fonksiyonunu kullan.
+    handleImageUpload({
+      target: {
+        files: [file],
+        value: ""
+      }
+    });
+  }, "image/jpeg", 0.9);
+
+  closeCamera();
+}
+  async function handleImageUpload(event) {
+  const file = event.target.files?.[0];
+
+  // Aynı dosya tekrar seçilebilsin.
+  event.target.value = "";
+
+  if (!file || loading) return;
+
+  if (!file.type.startsWith("image/")) {
+    setError("Lütfen bir fotoğraf seçin.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    setError("Fotoğraf 5 MB'tan küçük olmalı.");
+    return;
+  }
+
+  setLoading(true);
+  setError("");
+
+  try {
+    const data = await analyzeImage(file);
+
+    setResult(data);
+    setImageUrl(getLatestImageUrl());
+
+    setRecords((previous) => [
+      ...previous,
+      data
+    ]);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setLoading(false);
+  }
+}
   const confidence = result
     ? (result.confidence * 100).toFixed(1)
     : null;
@@ -288,6 +399,17 @@ useEffect(() => {
                     ? "Analyzing Plant..."
                     : "Take New Snapshot"}
                 </button>
+                <label className="primary-button" style={{ marginTop: "12px" }}>
+  Fotoğraf seç
+
+  <input
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    onChange={handleImageUpload}
+    disabled={loading}
+    hidden
+  />
+</label>
 
                 {error && (
                   <div className="error-message" role="alert">

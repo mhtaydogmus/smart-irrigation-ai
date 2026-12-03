@@ -46,6 +46,9 @@ _camera_lock = threading.Lock()
 _model_lock = threading.Lock()
 _model = None
 
+class ImageRequest(BaseModel):
+    imageBase64: str
+
 
 # --------------------------------------------------------------------------- #
 # Request / response contract ({JSON + Base64}) — mirrored by CaptureResponse.java
@@ -271,6 +274,49 @@ def capture(request: CaptureRequest | None = None) -> CaptureResponse:
         capturedAt=captured_at,
         **detection,
     )
+@app.post("/analyze-image", response_model=CaptureResponse)
+def analyze_image(request: ImageRequest) -> CaptureResponse:
+    try:
+        # Gelen Base64 verisini görüntüye dönüştür.
+        raw = base64.b64decode(request.imageBase64, validate=True)
+
+        if not raw or len(raw) > 5 * 1024 * 1024:
+            raise ValueError("Geçersiz fotoğraf boyutu")
+
+        frame = cv2.imdecode(
+            np.frombuffer(raw, dtype=np.uint8),
+            cv2.IMREAD_COLOR
+        )
+
+        if frame is None:
+            raise ValueError("Fotoğraf okunamadı")
+
+        if frame.shape[0] * frame.shape[1] > 20_000_000:
+            raise ValueError("Fotoğrafın çözünürlüğü çok büyük")
+
+    except (ValueError, base64.binascii.Error) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz veya çok büyük fotoğraf"
+        ) from exc
+
+    # Fotoğrafı modele uygun boyuta getir ve analiz et.
+    resized = resize_preserving_aspect(frame)
+    detection = run_yolo_inference(resized, "uploaded-image.jpg")
+
+    height, width = resized.shape[:2]
+
+    return CaptureResponse(
+        fileName="uploaded-image.jpg",
+        imageBase64=encode_jpeg_base64(resized),
+        imageWidth=width,
+        imageHeight=height,
+        capturedAt=datetime.now(timezone.utc)
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
+        **detection
+    )
+
 
 
 @app.get("/health")
