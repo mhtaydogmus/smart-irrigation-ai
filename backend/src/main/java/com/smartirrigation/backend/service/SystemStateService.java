@@ -50,7 +50,23 @@ public class SystemStateService {
                     handle.owner(), Duration.between(handle.lockedAt(), Instant.now()).toMillis());
             return true;
         }
-        log.warn("Lock of {} was already force-reset by the failsafe, nothing to release", handle.owner());
+        log.warn("Lock of {} was already reset (failsafe, STOP override or ESP32 completion), nothing to release",
+                handle.owner());
+        return false;
+    }
+
+    /**
+     * Unconditionally returns the system to IDLE, e.g. on a manual STOP or when the ESP32 reports completion.
+     *
+     * @return true if an active BUSY lock was released
+     */
+    public boolean forceIdle(String reason) {
+        Snapshot snapshot = current.getAndSet(IDLE);
+        if (snapshot.state() == SystemState.BUSY) {
+            log.info("State BUSY -> IDLE (owner={}, reset by: {})", snapshot.lock().owner(), reason);
+            return true;
+        }
+        log.info("State already IDLE ({})", reason);
         return false;
     }
 
