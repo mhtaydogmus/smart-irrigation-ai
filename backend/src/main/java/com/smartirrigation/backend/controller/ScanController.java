@@ -26,8 +26,8 @@ public class ScanController {
 
     // Kameradan veya dosyadan gelen fotoğrafı analiz eder.
     @PostMapping(
-        value = "/image",
-        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+            value = "/image",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public SnapshotResult analyzeImage(
             @RequestPart("image") MultipartFile image
@@ -35,8 +35,8 @@ public class ScanController {
 
         if (image.isEmpty() || image.getSize() > 5 * 1024 * 1024) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Fotoğraf boş veya 5 MB'tan büyük"
+                    HttpStatus.BAD_REQUEST,
+                    "Fotoğraf boş veya 5 MB'tan büyük"
             );
         }
 
@@ -48,3 +48,4 @@ public class ScanController {
     public SnapshotResult takeSnapshot() {
         return snapshotService.takeSnapshot();
     }
+}
