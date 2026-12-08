@@ -104,7 +104,7 @@ public class SnapshotService {
 
     private static void printSummary(ScanTrigger trigger, SnapshotResult r, boolean released) {
         String action = switch (r.mqttStatus()) {
-            case SKIPPED -> "No irrigation required";
+            case SKIPPED -> "Unknown label, no ESP32 command sent";
             case SIMULATED -> "[MQTT SIMULATION] " + r.mqttPayload();
             case PUBLISHED -> "[MQTT PUBLISHED] " + r.mqttPayload();
             case FAILED -> "[MQTT FAILED, broker unreachable] " + r.mqttPayload();

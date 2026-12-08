@@ -17,14 +17,14 @@ public class DecisionEngineService {
 
     private static final Logger log = LoggerFactory.getLogger(DecisionEngineService.class);
 
-    private record Treatment(String diagnosis, int dosageMl, List<String> labels) {
+    private record Treatment(String diagnosis, int dosageMl, String deviceCommand, List<String> labels) {
     }
 
     private static final List<Treatment> TREATMENTS = List.of(
-            new Treatment("Healthy", 0, List.of("healthy")),
-            new Treatment("K (Potassium Deficiency)", 40, List.of("k", "potassium_deficiency", "potassium")),
-            new Treatment("Mg (Magnesium Deficiency)", 30, List.of("mg", "magnesium_deficiency", "magnesium")),
-            new Treatment("Fe (Iron Deficiency)", 30, List.of("fe", "iron_deficiency", "iron")));
+            new Treatment("Healthy", 0, "HEALTHY", List.of("healthy")),
+            new Treatment("K (Potassium Deficiency)", 40, "POTASSIUM", List.of("k", "potassium_deficiency", "potassium")),
+            new Treatment("Mg (Magnesium Deficiency)", 30, "MAGNESIUM", List.of("mg", "magnesium_deficiency", "magnesium")),
+            new Treatment("Fe (Iron Deficiency)", 30, "IRON", List.of("fe", "iron_deficiency", "iron")));
 
     private static final Map<String, Treatment> BY_LABEL = indexByLabel();
 
@@ -45,11 +45,11 @@ public class DecisionEngineService {
         Treatment treatment = BY_LABEL.get(label);
         if (treatment == null) {
             log.warn("Unknown stress type '{}' (expected Healthy, K, Mg or Fe), no nutrient/irrigation action taken", label);
-            return new IrrigationDecision(label, "Unknown (" + label + ")", 0, 0);
+            return new IrrigationDecision(label, "Unknown (" + label + ")", 0, 0, null);
         }
 
         int valveSec = (int) Math.ceil(treatment.dosageMl() / flowRateMlPerSec);
-        return new IrrigationDecision(label, treatment.diagnosis(), treatment.dosageMl(), valveSec);
+        return new IrrigationDecision(label, treatment.diagnosis(), treatment.dosageMl(), valveSec, treatment.deviceCommand());
     }
 
     private static Map<String, Treatment> indexByLabel() {
