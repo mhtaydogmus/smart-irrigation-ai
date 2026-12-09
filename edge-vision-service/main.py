@@ -243,15 +243,25 @@ def run_yolo_inference(image: np.ndarray, filename: str) -> dict:
 def capture(request: CaptureRequest | None = None) -> CaptureResponse:
     started = time.perf_counter()
 
-    if CAPTURE_MODE == "CAMERA":
+    image_path = request.imagePath if request else None
+
+    # An explicit path (folder watcher) reads that file; no path (the
+    # "Take New Snapshot" button) always takes a live photo from the camera.
+    if image_path:
+        frame, file_name = load_image_file(image_path)
+        source = "FILE"
+    else:
         try:
             frame = capture_single_frame()
         except RuntimeError as exc:
             log.error("Capture failed: %s", exc)
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=503,
+                detail=f"{exc}. Check the camera is plugged in, CAMERA_INDEX is right, "
+                       f"and the terminal has camera permission (System Settings > Privacy & Security > Camera).",
+            ) from exc
         file_name = f"camera-{CAMERA_INDEX}-snapshot.jpg"
-    else:
-        frame, file_name = load_image_file(request.imagePath if request else None)
+        source = "CAMERA"
 
     captured_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     resized = resize_preserving_aspect(frame)
@@ -261,7 +271,7 @@ def capture(request: CaptureRequest | None = None) -> CaptureResponse:
     h, w = resized.shape[:2]
     log.info(
         "[%s] %s: native=%dx%d output=%dx%d -> %s (%.2f, %s) in %.0f ms",
-        CAPTURE_MODE, file_name, frame.shape[1], frame.shape[0], w, h,
+        source, file_name, frame.shape[1], frame.shape[0], w, h,
         detection["stressType"], detection["confidence"], detection["inferenceSource"],
         (time.perf_counter() - started) * 1000,
     )
