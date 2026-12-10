@@ -47,7 +47,47 @@ public class SnapshotService {
     public SnapshotResult takeSnapshot() {
         return runScan(ScanTrigger.REST_API, null).orElseThrow(SystemBusyException::new);
     }
+    public SnapshotResult analyzeImage(byte[] image) {
+    Optional<LockHandle> lock =
+            systemStateService.tryAcquireLock("IMAGE_UPLOAD");
 
+    if (lock.isEmpty()) {
+        throw new SystemBusyException();
+    }
+
+    try {
+        // Fotoğrafı AI servisine gönder.
+        String imageBase64 = Base64.getEncoder().encodeToString(image);
+        CaptureResponse capture = edgeVisionClient.analyzeImage(imageBase64);
+
+        // Analiz edilen son görüntüyü kaydet.
+        snapshotStore.save(capture);
+
+        // AI sonucuna göre sulama önerisini hesapla.
+        IrrigationDecision decision =
+                decisionEngineService.decide(capture.stressType());
+
+        return new SnapshotResult(
+                capture.fileName(),
+                capture.stressDetected(),
+                decision.stressType(),
+                decision.diagnosis(),
+                capture.confidence(),
+                capture.inferenceSource(),
+                decision.dosageMl(),
+                decision.valveSec(),
+                MqttDispatch.Status.SKIPPED,
+                "",
+                capture.imageWidth(),
+                capture.imageHeight(),
+                decode(capture.imageBase64()).length,
+                capture.capturedAt(),
+                LATEST_IMAGE_URL
+        );
+    } finally {
+        systemStateService.release(lock.get());
+    }
+}
     public Optional<SnapshotResult> processDroppedImage(Path image) {
         return runScan(ScanTrigger.FOLDER_DROP, image.toAbsolutePath().toString());
     }
