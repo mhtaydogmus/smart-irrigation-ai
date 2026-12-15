@@ -29,6 +29,8 @@ public class SnapshotService {
 
     private static final Logger log = LoggerFactory.getLogger(SnapshotService.class);
     static final String LATEST_IMAGE_URL = "/api/v1/diagnostics/latest-image";
+    /** Uploads below this confidence never reach the ESP32; the frontend marks them as uncertain. */
+    private static final double MIN_UPLOAD_CONFIDENCE = 0.5;
 
     private final EdgeVisionClient edgeVisionClient;
     private final SnapshotStore snapshotStore;
@@ -73,6 +75,8 @@ public class SnapshotService {
         // AI sonucuna göre sulama önerisini hesapla.
         IrrigationDecision decision =
                 decisionEngineService.decide(capture.stressType());
+        saveScanResult(capture, decision);
+        MqttDispatch dispatch = publishIfConfident(capture, decision);
 
         return new SnapshotResult(
                 capture.fileName(),
@@ -83,8 +87,8 @@ public class SnapshotService {
                 capture.inferenceSource(),
                 decision.dosageMl(),
                 decision.valveSec(),
-                MqttDispatch.Status.SKIPPED,
-                "",
+                dispatch.status(),
+                dispatch.payload(),
                 capture.imageWidth(),
                 capture.imageHeight(),
                 decode(capture.imageBase64()).length,
@@ -95,6 +99,16 @@ public class SnapshotService {
         systemStateService.release(lock.get());
     }
 }
+
+    private MqttDispatch publishIfConfident(CaptureResponse capture, IrrigationDecision decision) {
+        if (capture.confidence() < MIN_UPLOAD_CONFIDENCE) {
+            log.warn("Upload diagnosed as '{}' with only {} confidence, no ESP32 command sent",
+                    decision.stressType(), capture.confidence());
+            return new MqttDispatch(MqttDispatch.Status.SKIPPED, null, null);
+        }
+        return mqttPublisherService.publish(decision);
+    }
+
     public Optional<SnapshotResult> processDroppedImage(Path image) {
         return runScan(ScanTrigger.FOLDER_DROP, image.toAbsolutePath().toString());
     }
