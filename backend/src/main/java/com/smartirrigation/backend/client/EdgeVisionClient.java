@@ -23,7 +23,31 @@ public class EdgeVisionClient {
     public EdgeVisionClient(RestClient aiServiceRestClient) {
         this.restClient = aiServiceRestClient;
     }
+    public CaptureResponse analyzeImage(String imageBase64) {
+    try {
+        CaptureResponse response = restClient.post()
+                .uri("/analyze-image")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("imageBase64", imageBase64))
+                .retrieve()
+                .body(CaptureResponse.class);
 
+        if (response == null
+                || response.imageBase64() == null
+                || response.imageBase64().isBlank()) {
+            throw new AiServiceException(
+                    "AI servisi boş görüntü döndürdü"
+            );
+        }
+
+        return response;
+
+    } catch (RestClientException e) {
+        throw new AiServiceException(
+                "Fotoğraf analizi başarısız oldu", e
+        );
+    }
+}
     public CaptureResponse capture(String imagePath) {
         log.info("Requesting capture from edge vision service: POST /capture{}",
                 imagePath == null ? "" : " imagePath=" + imagePath);
