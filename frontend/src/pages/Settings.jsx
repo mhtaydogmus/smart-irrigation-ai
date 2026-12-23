@@ -16,8 +16,10 @@ import {
 } from "lucide-react";
 
 import { checkBackend } from "../services/api";
+import DosageRulesPanel from "../components/DosageRulesPanel";
+import ConfidenceThresholdControl from "../components/ConfidenceThresholdControl";
 
-function Settings() {
+function Settings({ minConfidence = 0.5, onMinConfidenceChange = () => {} }) {
 
   const [connection, setConnection] = useState("unknown");
   const [message, setMessage] = useState("");
@@ -213,17 +215,18 @@ function Settings() {
             <strong>localhost:8000</strong>
           </div>
 
-          <div className="detail-row">
-            <span>UI Confidence Threshold</span>
-            <strong>50%</strong>
-          </div>
+          <ConfidenceThresholdControl
+            minConfidence={minConfidence}
+            onChange={onMinConfidenceChange}
+          />
 
           <div className="warning-message">
             <Info size={20} />
             <span>
-              The confidence threshold is used for
-              frontend warnings only. It does not
-              change backend irrigation decisions.
+              Stored in the database. Results below this
+              confidence are shown as Inconclusive, and
+              uploaded photos below it send no command
+              to the ESP32.
             </span>
           </div>
 
@@ -299,6 +302,8 @@ function Settings() {
 
       </div>
 
+      <DosageRulesPanel />
+
       <section className="panel analysis-info">
 
         <div className="panel-header">
@@ -323,7 +328,7 @@ function Settings() {
 
         <div className="detail-row">
           <span>History Storage</span>
-          <strong>Browser Local Storage</strong>
+          <strong>PostgreSQL Database</strong>
         </div>
 
         <div className="detail-row">

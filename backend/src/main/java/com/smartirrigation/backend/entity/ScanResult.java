@@ -24,6 +24,7 @@ public class ScanResult {
     @Column(name = "inference_source", nullable = false)
     private String inferenceSource;
 
+    /** UTC. */
     @Column(name = "captured_at", nullable = false)
     private LocalDateTime capturedAt;
 
@@ -39,22 +40,77 @@ public class ScanResult {
     @Column(name = "valve_sec", nullable = false)
     private int valveSec;
 
+    @Column(name = "mqtt_status")
+    private String mqttStatus;
+
+    /** File name inside the scan image directory, or null if the photo was not kept. */
+    @Column(name = "image_file")
+    private String imageFile;
+
     protected ScanResult() {
     }
 
     public ScanResult(String fileName, String stressType, double confidence, String inferenceSource,
-            LocalDateTime capturedAt, String diagnosis, int dosageMl, int valveSec) {
+            LocalDateTime capturedAt, Long ruleId, String diagnosis, int dosageMl, int valveSec, String mqttStatus,
+            String imageFile) {
         this.fileName = fileName;
         this.stressType = stressType;
         this.confidence = confidence;
         this.inferenceSource = inferenceSource;
         this.capturedAt = capturedAt;
+        this.ruleId = ruleId;
         this.diagnosis = diagnosis;
         this.dosageMl = dosageMl;
         this.valveSec = valveSec;
+        this.mqttStatus = mqttStatus;
+        this.imageFile = imageFile;
     }
 
     public Long getId() {
         return id;
+    }
+
+    public String getFileName() {
+        return fileName;
+    }
+
+    public String getStressType() {
+        return stressType;
+    }
+
+    public double getConfidence() {
+        return confidence;
+    }
+
+    public String getInferenceSource() {
+        return inferenceSource;
+    }
+
+    public LocalDateTime getCapturedAt() {
+        return capturedAt;
+    }
+
+    public Long getRuleId() {
+        return ruleId;
+    }
+
+    public String getDiagnosis() {
+        return diagnosis;
+    }
+
+    public int getDosageMl() {
+        return dosageMl;
+    }
+
+    public int getValveSec() {
+        return valveSec;
+    }
+
+    public String getMqttStatus() {
+        return mqttStatus;
+    }
+
+    public String getImageFile() {
+        return imageFile;
     }
 }

@@ -1,5 +1,7 @@
 package com.smartirrigation.backend.entity;
 
+import java.time.LocalDateTime;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -13,10 +15,16 @@ public class TreatmentRule {
     @Column(nullable = false)
     private String diagnosis;
 
-    @Column(name = "dosage_ml", nullable = false)
-    private int dosageMl;
+    /** How long the ESP32 opens the valve for this treatment. */
+    @Column(name = "valve_sec", nullable = false)
+    private int valveSec;
 
-    private String source;
+    /** ESP32 command keyword: HEALTHY, IRON, MAGNESIUM or POTASSIUM. */
+    @Column(name = "device_command", nullable = false)
+    private String deviceCommand;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     protected TreatmentRule() {
     }
@@ -29,11 +37,20 @@ public class TreatmentRule {
         return diagnosis;
     }
 
-    public int getDosageMl() {
-        return dosageMl;
+    public int getValveSec() {
+        return valveSec;
     }
 
-    public String getSource() {
-        return source;
+    public String getDeviceCommand() {
+        return deviceCommand;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void updateValveSec(int valveSec) {
+        this.valveSec = valveSec;
+        this.updatedAt = LocalDateTime.now();
     }
 }

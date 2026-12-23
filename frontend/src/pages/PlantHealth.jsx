@@ -14,14 +14,15 @@ function PlantHealth({
   imageUrl,
   loading,
   error,
-  onSnapshot
+  onSnapshot,
+  minConfidence = 0.5
 }) {
 
   const confidence = result
     ? (result.confidence * 100).toFixed(1)
     : null;
 
-  const uncertain = result && result.confidence < 0.5;
+  const uncertain = result && result.confidence < minConfidence;
 
   const condition = !result
     ? "Awaiting scan"

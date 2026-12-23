@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.smartirrigation.backend.dto.MqttDispatch;
+import com.smartirrigation.backend.entity.DeviceEvent;
+import com.smartirrigation.backend.service.DeviceEventService;
 import com.smartirrigation.backend.service.MqttPublisherService;
 import com.smartirrigation.backend.service.SystemStateService;
 import com.smartirrigation.backend.state.SystemState;
@@ -27,10 +29,13 @@ public class MqttController {
 
     private final MqttPublisherService mqttPublisherService;
     private final SystemStateService systemStateService;
+    private final DeviceEventService deviceEventService;
 
-    public MqttController(MqttPublisherService mqttPublisherService, SystemStateService systemStateService) {
+    public MqttController(MqttPublisherService mqttPublisherService, SystemStateService systemStateService,
+            DeviceEventService deviceEventService) {
         this.mqttPublisherService = mqttPublisherService;
         this.systemStateService = systemStateService;
+        this.deviceEventService = deviceEventService;
     }
 
     /** Sends a raw command (e.g. IRON:3, HEALTHY, STOP) straight to the ESP32, bypassing the scan pipeline. */
@@ -41,7 +46,9 @@ public class MqttController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "command must be 1-" + MAX_COMMAND_LENGTH + " characters, e.g. IRON:3");
         }
-        return mqttPublisherService.sendCommand(payload);
+        MqttDispatch dispatch = mqttPublisherService.sendCommand(payload);
+        deviceEventService.recordOutbound(DeviceEvent.Type.TEST_COMMAND, dispatch, null);
+        return dispatch;
     }
 
     /** Connection state and the last message the ESP32 sent on the status topic. */

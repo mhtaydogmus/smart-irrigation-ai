@@ -26,7 +26,9 @@ import SettingsPage from "./pages/Settings";
 import {
   takeSnapshot,
   analyzeImage,
-  getLatestImageUrl
+  getLatestImageUrl,
+  getScanHistory,
+  getSettings
 } from "./services/api";
 
 import "./App.css";
@@ -44,29 +46,29 @@ const [cameraOpen, setCameraOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   
-const [records, setRecords] = useState(() => {
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem("agrovision-history") || "[]"
-    );
+// Scan history comes from the database (scan_results table).
+const [records, setRecords] = useState([]);
 
-    return Array.isArray(saved) ? saved : [];
-
-  } catch {
-    return [];
-  }
-});
+// Below this confidence a result is "Inconclusive" (system_settings table).
+const [minConfidence, setMinConfidence] = useState(0.5);
 
 useEffect(() => {
-  try {
-    localStorage.setItem(
-      "agrovision-history",
-      JSON.stringify(records)
-    );
-  } catch (error) {
-    console.error("History could not be saved:", error);
-  }
-}, [records]);
+  getSettings()
+    .then((settings) => setMinConfidence(settings.minConfidence))
+    .catch((error) => console.error("Settings could not be loaded:", error));
+}, []);
+
+function refreshHistory() {
+  return getScanHistory()
+    .then(setRecords)
+    .catch((error) => console.error("History could not be loaded:", error));
+}
+
+useEffect(() => {
+  getScanHistory()
+    .then(setRecords)
+    .catch((error) => console.error("History could not be loaded:", error));
+}, []);
 
 
   async function handleSnapshot() {
@@ -83,10 +85,7 @@ useEffect(() => {
       setResult(data);
       setImageUrl(getLatestImageUrl());
 
-      setRecords((previous) => [
-        ...previous,
-        data
-      ]);
+      refreshHistory();
 
     } catch (err) {
 
@@ -195,10 +194,7 @@ function captureCamera() {
     setResult(data);
     setImageUrl(getLatestImageUrl());
 
-    setRecords((previous) => [
-      ...previous,
-      data
-    ]);
+    refreshHistory();
   } catch (err) {
     setError(err.message);
   } finally {
@@ -209,7 +205,7 @@ function captureCamera() {
     ? (result.confidence * 100).toFixed(1)
     : null;
 
-  const uncertain = result && result.confidence < 0.5;
+  const uncertain = result && result.confidence < minConfidence;
 
   const condition = !result
     ? "Awaiting scan"
@@ -533,19 +529,23 @@ function captureCamera() {
                 loading={loading}
                 error={error}
                 onSnapshot={handleSnapshot}
+                minConfidence={minConfidence}
               />
             )}
 
             {activePage === "Irrigation" && (
-              <Irrigation result={result} />
+              <Irrigation result={result} minConfidence={minConfidence} />
             )}
 
             {activePage === "History" && (
-              <HistoryPage records={records} />
+              <HistoryPage records={records} minConfidence={minConfidence} />
             )}
 
             {activePage === "Settings" && (
-              <SettingsPage />
+              <SettingsPage
+                minConfidence={minConfidence}
+                onMinConfidenceChange={setMinConfidence}
+              />
             )}
 
           </>

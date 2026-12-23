@@ -51,6 +51,7 @@ public class MqttPublisherService implements MqttCallbackExtended {
 
     private final MqttProperties props;
     private final SystemStateService systemStateService;
+    private final DeviceEventService deviceEventService;
     private final String clientId;
     private final List<String> completionKeywords;
 
@@ -60,9 +61,11 @@ public class MqttPublisherService implements MqttCallbackExtended {
     private volatile String lastStatusMessage;
     private volatile Instant lastStatusAt;
 
-    public MqttPublisherService(MqttProperties props, SystemStateService systemStateService) {
+    public MqttPublisherService(MqttProperties props, SystemStateService systemStateService,
+            DeviceEventService deviceEventService) {
         this.props = props;
         this.systemStateService = systemStateService;
+        this.deviceEventService = deviceEventService;
         this.clientId = props.clientIdPrefix() + UUID.randomUUID();
         this.completionKeywords = props.completionKeywords().stream()
                 .map(k -> k.trim().toUpperCase(Locale.ROOT))
@@ -198,6 +201,7 @@ public class MqttPublisherService implements MqttCallbackExtended {
         lastStatusMessage = payload;
         lastStatusAt = Instant.now();
         log.info("[ESP32 STATUS] Received: {}", payload);
+        deviceEventService.recordInbound(topic, payload);
 
         if (isCompletion(payload)) {
             systemStateService.forceIdle("ESP32 status '" + payload + "'");

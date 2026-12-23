@@ -12,9 +12,9 @@ import {
   Clock
 } from "lucide-react";
 
-function Irrigation({ result }) {
+function Irrigation({ result, minConfidence = 0.5 }) {
 
-  const uncertain = result && result.confidence < 0.5;
+  const uncertain = result && result.confidence < minConfidence;
 
   const irrigationRequired = result
     ? result.dosageMl > 0

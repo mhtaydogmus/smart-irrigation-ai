@@ -1,6 +1,8 @@
 
 import { useState } from "react";
 
+import DeviceEventsPanel from "../components/DeviceEventsPanel";
+
 import {
   History as HistoryIcon,
   Droplets,
@@ -25,13 +27,13 @@ import {
   ResponsiveContainer
 } from "recharts";
 
-function History({ records = [] }) {
+function History({ records = [], minConfidence = 0.5 }) {
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
 
   function formatCondition(record) {
-    if (record.confidence < 0.5) {
+    if (record.confidence < minConfidence) {
       return "Inconclusive";
     }
 
@@ -59,8 +61,10 @@ function History({ records = [] }) {
     ),
     water: record.dosageMl,
     duration: record.valveSec,
-    mqtt: record.mqttStatus,
-    inferenceSource: record.inferenceSource
+    // Scans saved before the mqtt_status column existed have no status.
+    mqtt: record.mqttStatus || "UNRECORDED",
+    inferenceSource: record.inferenceSource,
+    imageUrl: record.imageUrl
   }));
 
   const conditions = [
@@ -475,7 +479,22 @@ function History({ records = [] }) {
                 <tr key={record.id}>
 
                   <td>{record.date}</td>
-                  <td>{record.fileName}</td>
+                  <td>
+                    <div className="history-image">
+                      {record.imageUrl ? (
+                        <a href={record.imageUrl} target="_blank" rel="noreferrer">
+                          <img
+                            src={record.imageUrl}
+                            alt={`Scan ${record.fileName}`}
+                            loading="lazy"
+                          />
+                        </a>
+                      ) : (
+                        <span className="history-image-missing">No photo</span>
+                      )}
+                      <span>{record.fileName}</span>
+                    </div>
+                  </td>
 
                   <td>
 
@@ -496,7 +515,7 @@ function History({ records = [] }) {
                   <td>
                     <span
                       className={
-                        record.confidence < 50
+                        record.confidence < minConfidence * 100
                           ? "low-confidence"
                           : ""
                       }
@@ -543,10 +562,12 @@ function History({ records = [] }) {
         <p className="table-footer">
           Showing {filteredRecords.length} of{" "}
           {historyRecords.length} records.
-          Stored locally in this browser.
+          Stored in the PostgreSQL database.
         </p>
 
       </section>
+
+      <DeviceEventsPanel />
 
     </div>
   );

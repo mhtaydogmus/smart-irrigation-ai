@@ -90,3 +90,70 @@ export async function analyzeImage(file) {
 
   return handleResponse(response);
 }
+// All saved scans from the database, oldest first
+export async function getScanHistory() {
+  const response = await fetch(`${API_BASE}/scans/history`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+
+  return handleResponse(response);
+}
+
+// Dosage rules stored in the treatment_rules table
+export async function getRules() {
+  const response = await fetch(`${API_BASE}/rules`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+
+  return handleResponse(response);
+}
+
+// Changes how many seconds the valve opens for one rule; the next scan uses it
+export async function updateRuleValveSec(id, valveSec) {
+  const response = await fetch(`${API_BASE}/rules/${id}/valve-sec`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json"
+    },
+    body: JSON.stringify({ valveSec })
+  });
+
+  return handleResponse(response);
+}
+
+// System-wide settings from the system_settings table
+export async function getSettings() {
+  const response = await fetch(`${API_BASE}/settings`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+
+  return handleResponse(response);
+}
+
+// minConfidence is a fraction from 0 to 1 (0.6 = 60%)
+export async function updateMinConfidence(minConfidence) {
+  const response = await fetch(`${API_BASE}/settings/min-confidence`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json"
+    },
+    body: JSON.stringify({ minConfidence })
+  });
+
+  return handleResponse(response);
+}
+
+// Messages exchanged with the ESP32, newest first
+export async function getDeviceEvents(limit = 100) {
+  const response = await fetch(`${API_BASE}/device-events?limit=${limit}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+
+  return handleResponse(response);
+}

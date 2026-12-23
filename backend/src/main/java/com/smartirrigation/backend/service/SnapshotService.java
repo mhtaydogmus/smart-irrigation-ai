@@ -16,6 +16,7 @@ import com.smartirrigation.backend.dto.CaptureResponse;
 import com.smartirrigation.backend.dto.IrrigationDecision;
 import com.smartirrigation.backend.dto.MqttDispatch;
 import com.smartirrigation.backend.dto.SnapshotResult;
+import com.smartirrigation.backend.entity.DeviceEvent;
 import com.smartirrigation.backend.entity.ScanResult;
 import com.smartirrigation.backend.exception.AiServiceException;
 import com.smartirrigation.backend.exception.NoImageAvailableException;
@@ -29,8 +30,6 @@ public class SnapshotService {
 
     private static final Logger log = LoggerFactory.getLogger(SnapshotService.class);
     static final String LATEST_IMAGE_URL = "/api/v1/diagnostics/latest-image";
-    /** Uploads below this confidence never reach the ESP32; the frontend marks them as uncertain. */
-    private static final double MIN_UPLOAD_CONFIDENCE = 0.5;
 
     private final EdgeVisionClient edgeVisionClient;
     private final SnapshotStore snapshotStore;
@@ -38,19 +37,28 @@ public class SnapshotService {
     private final DecisionEngineService decisionEngineService;
     private final MqttPublisherService mqttPublisherService;
     private final ScanResultRepository scanResultRepository;
+    private final SystemSettingsService systemSettingsService;
+    private final DeviceEventService deviceEventService;
+    private final ScanImageStorage scanImageStorage;
 
     public SnapshotService(EdgeVisionClient edgeVisionClient,
             SnapshotStore snapshotStore,
             SystemStateService systemStateService,
             DecisionEngineService decisionEngineService,
             MqttPublisherService mqttPublisherService,
-            ScanResultRepository scanResultRepository) {
+            ScanResultRepository scanResultRepository,
+            SystemSettingsService systemSettingsService,
+            DeviceEventService deviceEventService,
+            ScanImageStorage scanImageStorage) {
         this.edgeVisionClient = edgeVisionClient;
         this.snapshotStore = snapshotStore;
         this.systemStateService = systemStateService;
         this.decisionEngineService = decisionEngineService;
         this.mqttPublisherService = mqttPublisherService;
         this.scanResultRepository = scanResultRepository;
+        this.systemSettingsService = systemSettingsService;
+        this.deviceEventService = deviceEventService;
+        this.scanImageStorage = scanImageStorage;
     }
 
     public SnapshotResult takeSnapshot() {
@@ -75,8 +83,9 @@ public class SnapshotService {
         // AI sonucuna göre sulama önerisini hesapla.
         IrrigationDecision decision =
                 decisionEngineService.decide(capture.stressType());
-        saveScanResult(capture, decision);
         MqttDispatch dispatch = publishIfConfident(capture, decision);
+        Long scanId = saveScanResult(capture, decision, dispatch);
+        deviceEventService.recordOutbound(DeviceEvent.Type.SCAN_COMMAND, dispatch, scanId);
 
         return new SnapshotResult(
                 capture.fileName(),
@@ -101,9 +110,12 @@ public class SnapshotService {
 }
 
     private MqttDispatch publishIfConfident(CaptureResponse capture, IrrigationDecision decision) {
-        if (capture.confidence() < MIN_UPLOAD_CONFIDENCE) {
-            log.warn("Upload diagnosed as '{}' with only {} confidence, no ESP32 command sent",
-                    decision.stressType(), capture.confidence());
+        // Uploads below the minimum confidence (system_settings table) never reach the ESP32;
+        // the frontend marks them as inconclusive.
+        double minConfidence = systemSettingsService.minConfidence();
+        if (capture.confidence() < minConfidence) {
+            log.warn("Upload diagnosed as '{}' with only {} confidence (minimum {}), no ESP32 command sent",
+                    decision.stressType(), capture.confidence(), minConfidence);
             return new MqttDispatch(MqttDispatch.Status.SKIPPED, null, null);
         }
         return mqttPublisherService.publish(decision);
@@ -143,8 +155,9 @@ public class SnapshotService {
         snapshotStore.save(capture);
 
         IrrigationDecision decision = decisionEngineService.decide(capture.stressType());
-        saveScanResult(capture, decision);
         MqttDispatch dispatch = mqttPublisherService.publish(decision);
+        Long scanId = saveScanResult(capture, decision, dispatch, jpeg);
+        deviceEventService.recordOutbound(DeviceEvent.Type.SCAN_COMMAND, dispatch, scanId);
 
         return new SnapshotResult(
                 capture.fileName(),
@@ -164,22 +177,33 @@ public class SnapshotService {
                 LATEST_IMAGE_URL);
     }
 
-    private void saveScanResult(CaptureResponse capture, IrrigationDecision decision) {
+    private Long saveScanResult(CaptureResponse capture, IrrigationDecision decision, MqttDispatch dispatch) {
+        return saveScanResult(capture, decision, dispatch, decode(capture.imageBase64()));
+    }
+
+    /** Saves the photo to disk and the scan to scan_results; returns the new row id, or null if saving failed. */
+    private Long saveScanResult(CaptureResponse capture, IrrigationDecision decision, MqttDispatch dispatch,
+            byte[] jpeg) {
         try {
+            String imageFile = scanImageStorage.save(jpeg).orElse(null);
             LocalDateTime capturedAt = capture.capturedAt() == null
                     ? LocalDateTime.now(ZoneOffset.UTC)
                     : LocalDateTime.ofInstant(capture.capturedAt(), ZoneOffset.UTC);
-            scanResultRepository.save(new ScanResult(
+            return scanResultRepository.save(new ScanResult(
                     capture.fileName(),
                     capture.stressType() == null ? "unknown" : capture.stressType(),
                     capture.confidence(),
                     capture.inferenceSource() == null ? "unknown" : capture.inferenceSource(),
                     capturedAt,
+                    decision.ruleId(),
                     decision.diagnosis(),
                     decision.dosageMl(),
-                    decision.valveSec()));
+                    decision.valveSec(),
+                    dispatch.status().name(),
+                    imageFile)).getId();
         } catch (Exception e) {
             log.error("Failed to save scan result, scan continues", e);
+            return null;
         }
     }
 
