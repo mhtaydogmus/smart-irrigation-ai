@@ -4,6 +4,8 @@ import { useState, useEffect, useRef} from "react";
 import {
   Sprout,
   LayoutDashboard,
+  UserRound,
+  House,
   Leaf,
   Droplets,
   History,
@@ -18,6 +20,9 @@ import {
   LoaderCircle
 } from "lucide-react";
 
+import PhotoGallery from "./components/PhotoGallery";
+import Account from "./pages/Account";
+import Greenhouses from "./pages/Greenhouses";
 import PlantHealth from "./pages/PlantHealth";
 import Irrigation from "./pages/Irrigation";
 import HistoryPage from "./pages/History";
@@ -217,6 +222,8 @@ function captureCamera() {
 
   const menuItems = [
     { name: "Overview", icon: LayoutDashboard },
+    { name: "Seralarım", icon: House },
+    { name: "Hesabım", icon: UserRound },
     { name: "Plant Health", icon: Leaf },
     { name: "Irrigation", icon: Droplets },
     { name: "History", icon: History },
@@ -395,6 +402,7 @@ function captureCamera() {
                     ? "Analyzing Plant..."
                     : "Take New Snapshot"}
                 </button>
+                <PhotoGallery loading={loading} onAnalyze={(file) => handleImageUpload({ target: { files: [file], value: "" } })} />
                 <label className="primary-button" style={{ marginTop: "12px" }}>
   Fotoğraf seç
 
@@ -406,6 +414,50 @@ function captureCamera() {
     hidden
   />
 </label>
+<button
+  type="button"
+  className="primary-button"
+  onClick={openCamera}
+  disabled={loading || cameraOpen}
+  style={{ marginTop: "12px" }}
+>
+  Kamerayı aç
+</button>
+
+{cameraOpen && (
+  <div style={{ marginTop: "16px" }}>
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted
+      style={{
+        width: "100%",
+        maxHeight: "360px",
+        background: "#111",
+        objectFit: "contain"
+      }}
+    />
+
+    <button
+      type="button"
+      className="primary-button"
+      onClick={captureCamera}
+      disabled={loading}
+      style={{ marginTop: "12px" }}
+    >
+      Fotoğraf çek ve analiz et
+    </button>
+
+    <button
+      type="button"
+      onClick={closeCamera}
+      style={{ marginLeft: "12px" }}
+    >
+      Kamerayı kapat
+    </button>
+  </div>
+)}
 
                 {error && (
                   <div className="error-message" role="alert">
@@ -521,6 +573,10 @@ function captureCamera() {
         ) : (
 
           <>
+
+            {activePage === "Seralarım" && <Greenhouses />}
+
+            {activePage === "Hesabım" && <Account />}
 
             {activePage === "Plant Health" && (
               <PlantHealth
