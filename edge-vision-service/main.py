@@ -314,11 +314,11 @@ def capture(request: CaptureRequest | None = None) -> CaptureResponse:
 @app.post("/analyze-image", response_model=CaptureResponse)
 def analyze_image(request: ImageRequest) -> CaptureResponse:
     try:
-        # Gelen Base64 verisini görüntüye dönüştür.
+        # Decode the Base64 data into an image.
         raw = base64.b64decode(request.imageBase64, validate=True)
 
         if not raw or len(raw) > 5 * 1024 * 1024:
-            raise ValueError("Geçersiz fotoğraf boyutu")
+            raise ValueError("Invalid photo size")
 
         frame = cv2.imdecode(
             np.frombuffer(raw, dtype=np.uint8),
@@ -326,18 +326,18 @@ def analyze_image(request: ImageRequest) -> CaptureResponse:
         )
 
         if frame is None:
-            raise ValueError("Fotoğraf okunamadı")
+            raise ValueError("The photo could not be read")
 
         if frame.shape[0] * frame.shape[1] > 20_000_000:
-            raise ValueError("Fotoğrafın çözünürlüğü çok büyük")
+            raise ValueError("The photo resolution is too high")
 
     except (ValueError, base64.binascii.Error) as exc:
         raise HTTPException(
             status_code=400,
-            detail="Geçersiz veya çok büyük fotoğraf"
+            detail="The photo is invalid or too large"
         ) from exc
 
-    # Fotoğrafı modele uygun boyuta getir ve analiz et.
+    # Resize the photo for the model and analyse it.
     resized = resize_preserving_aspect(frame)
     detection = run_yolo_inference(resized, "uploaded-image.jpg")
 

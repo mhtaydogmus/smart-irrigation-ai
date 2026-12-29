@@ -39,7 +39,7 @@ public class EdgeVisionClient {
                 || response.imageBase64() == null
                 || response.imageBase64().isBlank()) {
             throw new AiServiceException(
-                    "AI servisi boş görüntü döndürdü"
+                    "AI service returned an empty image"
             );
         }
 
@@ -47,7 +47,7 @@ public class EdgeVisionClient {
 
     } catch (RestClientException e) {
         throw new AiServiceException(
-                "Fotoğraf analizi başarısız oldu", e
+                "Photo analysis failed", e
         );
     }
 }

@@ -78,7 +78,7 @@ export async function checkBackend() {
     `Backend connection failed: ${response.status}`
   );
 }
-// Seçilen fotoğrafı analiz için backend'e gönderir
+// Sends the selected photo to the backend for analysis
 export async function analyzeImage(file) {
   const form = new FormData();
   form.append("image", file, file.name || "image.jpg");

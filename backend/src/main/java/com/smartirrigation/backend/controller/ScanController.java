@@ -57,7 +57,7 @@ public class ScanController {
                 .toList();
     }
 
-    // Kameradan veya dosyadan gelen fotoğrafı analiz eder.
+    // Analyses a photo uploaded from a camera or a file.
     @PostMapping(
             value = "/image",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -69,14 +69,14 @@ public class ScanController {
         if (image.isEmpty() || image.getSize() > 5 * 1024 * 1024) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Fotoğraf boş veya 5 MB'tan büyük"
+                    "The photo is empty or larger than 5 MB"
             );
         }
 
         return snapshotService.analyzeImage(image.getBytes(), image.getOriginalFilename());
     }
 
-    // Mevcut fotoğraf çekme işlemi.
+    // Takes a photo with the greenhouse camera and analyses it.
     @PostMapping("/take-snapshot")
     public SnapshotResult takeSnapshot() {
         return snapshotService.takeSnapshot();

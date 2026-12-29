@@ -87,15 +87,15 @@ public class SnapshotService {
     }
 
     try {
-        // Fotoğrafı AI servisine gönder.
+        // Send the photo to the AI service.
         String imageBase64 = Base64.getEncoder().encodeToString(image);
         CaptureResponse analyzed = edgeVisionClient.analyzeImage(imageBase64);
         CaptureResponse capture = analyzed.withFileName(displayName(originalName, analyzed.fileName()));
 
-        // Analiz edilen son görüntüyü kaydet.
+        // Keep the latest analysed image.
         snapshotStore.save(capture);
 
-        // AI sonucuna göre sulama önerisini hesapla.
+        // Choose the treatment for the AI result.
         IrrigationDecision decision =
                 decisionEngineService.decide(capture.stressType());
         MqttDispatch dispatch = publishIfConfident(capture, decision);

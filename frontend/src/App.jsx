@@ -103,7 +103,7 @@ useEffect(() => {
   async function handleImageUpload(event) {
   const file = event.target.files?.[0];
 
-  // Aynı dosya tekrar seçilebilsin.
+  // Allow the same file to be selected again.
   event.target.value = "";
 
   await analyzeFile(file);
@@ -114,12 +114,12 @@ async function analyzeFile(file) {
   if (!file || loading) return;
 
   if (!file.type.startsWith("image/")) {
-    setError("Lütfen bir fotoğraf seçin.");
+    setError("Please select a photo.");
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    setError("Fotoğraf 5 MB'tan küçük olmalı.");
+    setError("The photo must be smaller than 5 MB.");
     return;
   }
 
@@ -155,8 +155,8 @@ async function analyzeFile(file) {
 
   const menuItems = [
     { name: "Overview", icon: LayoutDashboard },
-    { name: "Seralarım", icon: House },
-    { name: "Hesabım", icon: UserRound },
+    { name: "My Greenhouses", icon: House },
+    { name: "My Account", icon: UserRound },
     { name: "Plant Health", icon: Leaf },
     { name: "Irrigation", icon: Droplets },
     { name: "History", icon: History },
@@ -345,7 +345,7 @@ async function analyzeFile(file) {
                 </p>
                 <PhotoGallery loading={loading} onAnalyze={(file) => handleImageUpload({ target: { files: [file], value: "" } })} />
                 <label className="primary-button" style={{ marginTop: "12px" }}>
-  Fotoğraf seç
+  Upload Photo
 
   <input
     type="file"
@@ -477,9 +477,9 @@ async function analyzeFile(file) {
 
           <>
 
-            {activePage === "Seralarım" && <Greenhouses />}
+            {activePage === "My Greenhouses" && <Greenhouses />}
 
-            {activePage === "Hesabım" && <Account />}
+            {activePage === "My Account" && <Account />}
 
             {activePage === "Plant Health" && (
               <PlantHealth

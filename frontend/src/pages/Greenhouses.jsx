@@ -2,9 +2,9 @@ import { useState } from "react";
 export default function Greenhouses() {
   const [deviceCode, setDeviceCode] = useState("");
   const [message, setMessage] = useState("");
-  return <div className="greenhouse-layout"><section className="panel"><h2>Seralarım</h2><p>Kullanıcıya özel sera listesi hesap servisi bağlandığında burada görünecek.</p></section>
-    <section className="panel"><h2>Yeni cihaz ekle</h2><ol className="setup-steps"><li>ESP32 cihazını prize tak.</li><li>Telefonundan cihazın kurulum Wi-Fi ağına bağlan ve sera ağının bilgilerini gir.</li><li>Cihaz üzerindeki QR kodunu telefonunun kamerasıyla okut ve eşleştirme kodunu aşağıya gir.</li></ol>
-      <form className="account-form" onSubmit={(event) => { event.preventDefault(); setMessage("Cihaz eşleştirme servisi henüz bağlı değil. Cihaz hesabına eklenmedi."); }}>
-        <label>Cihaz eşleştirme kodu<input value={deviceCode} onChange={(event) => setDeviceCode(event.target.value)} required maxLength={256} /></label><button className="primary-button" type="submit">Cihazı ekle</button>
-      </form>{message && <p role="status">{message}</p>}<p>QR kodunun biçimi ve cihaz güvenliği backend ve ESP32 tarafıyla belirlenecek.</p></section></div>;
+  return <div className="greenhouse-layout"><section className="panel"><h2>My Greenhouses</h2><p>Your greenhouses will appear here once the account service is connected.</p></section>
+    <section className="panel"><h2>Add New Device</h2><ol className="setup-steps"><li>Plug in the ESP32 device.</li><li>On your phone, connect to the device's setup Wi-Fi network and enter your greenhouse Wi-Fi details.</li><li>Scan the QR code on the device with your phone camera and enter the pairing code below.</li></ol>
+      <form className="account-form" onSubmit={(event) => { event.preventDefault(); setMessage("The device pairing service is not connected yet. The device was not added to your account."); }}>
+        <label>Device pairing code<input value={deviceCode} onChange={(event) => setDeviceCode(event.target.value)} required maxLength={256} /></label><button className="primary-button" type="submit">Add Device</button>
+      </form>{message && <p role="status">{message}</p>}<p>The QR code format and device security will be defined together with the backend and ESP32.</p></section></div>;
 }
