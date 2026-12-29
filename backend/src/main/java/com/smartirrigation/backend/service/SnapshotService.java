@@ -150,7 +150,8 @@ public class SnapshotService {
     }
 
     private SnapshotResult executePipeline(String imagePath) {
-        CaptureResponse capture = edgeVisionClient.capture(imagePath);
+        CaptureResponse capture = edgeVisionClient.capture(imagePath,
+                imagePath == null ? systemSettingsService.greenhouseCameraIndex() : null);
         byte[] jpeg = decode(capture.imageBase64());
         snapshotStore.save(capture);
 

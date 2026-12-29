@@ -1,5 +1,7 @@
 package com.smartirrigation.backend.client;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -11,6 +13,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.smartirrigation.backend.dto.CaptureResponse;
+import com.smartirrigation.backend.dto.EdgeCamera;
 import com.smartirrigation.backend.exception.AiServiceException;
 
 @Component
@@ -48,15 +51,39 @@ public class EdgeVisionClient {
         );
     }
 }
-    public CaptureResponse capture(String imagePath) {
-        log.info("Requesting capture from edge vision service: POST /capture{}",
-                imagePath == null ? "" : " imagePath=" + imagePath);
+
+    /** Asks the edge service which cameras it can open, with a preview photo of each. */
+    public List<EdgeCamera> detectCameras() {
+        try {
+            EdgeCamera[] cameras = restClient.get()
+                    .uri("/cameras")
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(EdgeCamera[].class);
+            return cameras == null ? List.of() : List.of(cameras);
+        } catch (RestClientException e) {
+            throw new AiServiceException("Cameras could not be detected: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * @param imagePath   file to analyse, or null to take a live photo
+     * @param cameraIndex camera for a live photo, or null for the edge service's default
+     */
+    public CaptureResponse capture(String imagePath, Integer cameraIndex) {
+        Map<String, Object> body = new HashMap<>();
+        if (imagePath != null) {
+            body.put("imagePath", imagePath);
+        } else if (cameraIndex != null) {
+            body.put("cameraIndex", cameraIndex);
+        }
+        log.info("Requesting capture from edge vision service: POST /capture {}", body);
         try {
             RestClient.RequestBodySpec request = restClient.post()
                     .uri("/capture")
                     .accept(MediaType.APPLICATION_JSON);
-            if (imagePath != null) {
-                request = request.contentType(MediaType.APPLICATION_JSON).body(Map.of("imagePath", imagePath));
+            if (!body.isEmpty()) {
+                request = request.contentType(MediaType.APPLICATION_JSON).body(body);
             }
 
             CaptureResponse response = request.retrieve().body(CaptureResponse.class);

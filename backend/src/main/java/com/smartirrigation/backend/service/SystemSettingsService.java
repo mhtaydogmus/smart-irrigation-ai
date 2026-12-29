@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.smartirrigation.backend.dto.GreenhouseCameraUpdateRequest;
 import com.smartirrigation.backend.dto.MinConfidenceUpdateRequest;
 import com.smartirrigation.backend.dto.SystemSettingsView;
 import com.smartirrigation.backend.entity.SystemSettings;
@@ -26,8 +27,7 @@ public class SystemSettingsService {
 
     @Transactional(readOnly = true)
     public SystemSettingsView get() {
-        SystemSettings s = load();
-        return new SystemSettingsView(s.getMinConfidence(), s.getUpdatedAt());
+        return toView(load());
     }
 
     @Transactional(readOnly = true)
@@ -45,7 +45,30 @@ public class SystemSettingsService {
         double previous = s.getMinConfidence();
         s.updateMinConfidence(value);
         log.info("Minimum confidence changed {} -> {}", previous, value);
-        return new SystemSettingsView(s.getMinConfidence(), s.getUpdatedAt());
+        return toView(s);
+    }
+
+    /** Camera for greenhouse snapshots, or null for the edge service's default. */
+    @Transactional(readOnly = true)
+    public Integer greenhouseCameraIndex() {
+        return load().getGreenhouseCameraIndex();
+    }
+
+    @Transactional
+    public SystemSettingsView updateGreenhouseCamera(GreenhouseCameraUpdateRequest request) {
+        Integer index = request.cameraIndex();
+        if (index != null && index < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "cameraIndex must be 0 or higher");
+        }
+        SystemSettings s = load();
+        Integer previous = s.getGreenhouseCameraIndex();
+        s.updateGreenhouseCameraIndex(index);
+        log.info("Greenhouse camera changed {} -> {}", previous, index);
+        return toView(s);
+    }
+
+    private static SystemSettingsView toView(SystemSettings s) {
+        return new SystemSettingsView(s.getMinConfidence(), s.getGreenhouseCameraIndex(), s.getUpdatedAt());
     }
 
     private SystemSettings load() {

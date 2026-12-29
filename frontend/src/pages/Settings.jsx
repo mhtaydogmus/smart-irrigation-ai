@@ -290,7 +290,7 @@ function Settings({ minConfidence = 0.5, onMinConfidenceChange = () => {} }) {
 
           <div className="detail-row">
             <span>Command Topic</span>
-            <strong>agri/device/command</strong>
+            <strong>FENG497projectSI/greenhouse/user1/command</strong>
           </div>
 
           <div className="detail-row">

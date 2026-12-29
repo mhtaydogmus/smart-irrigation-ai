@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.smartirrigation.backend.dto.GreenhouseCameraUpdateRequest;
 import com.smartirrigation.backend.dto.MinConfidenceUpdateRequest;
 import com.smartirrigation.backend.dto.SystemSettingsView;
 import com.smartirrigation.backend.service.SystemSettingsService;
@@ -30,5 +31,11 @@ public class SystemSettingsController {
     @PutMapping("/min-confidence")
     public SystemSettingsView updateMinConfidence(@RequestBody MinConfidenceUpdateRequest request) {
         return systemSettingsService.updateMinConfidence(request);
+    }
+
+    /** Body: {"cameraIndex": 1}, or null for the edge service's default camera */
+    @PutMapping("/greenhouse-camera")
+    public SystemSettingsView updateGreenhouseCamera(@RequestBody GreenhouseCameraUpdateRequest request) {
+        return systemSettingsService.updateGreenhouseCamera(request);
     }
 }

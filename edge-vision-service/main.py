@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import zip_images
 
@@ -25,6 +25,7 @@ MODEL_PATH = Path(os.getenv("MODEL_PATH", SERVICE_DIR / "models" / "best.pt")).r
 TEST_IMAGES_ZIP = Path(os.getenv("TEST_IMAGES_ZIP", SERVICE_DIR.parent / "pepper-test.zip")).resolve()
 
 CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "0"))
+MAX_CAMERAS = int(os.getenv("MAX_CAMERAS", "5"))
 CAPTURE_WIDTH = int(os.getenv("CAPTURE_WIDTH", "1280"))
 CAPTURE_HEIGHT = int(os.getenv("CAPTURE_HEIGHT", "720"))
 WARMUP_FRAMES = int(os.getenv("WARMUP_FRAMES", "5"))
@@ -55,6 +56,13 @@ class ImageRequest(BaseModel):
 # --------------------------------------------------------------------------- #
 class CaptureRequest(BaseModel):
     imagePath: str | None = None
+    # Camera for a live photo; None = CAMERA_INDEX
+    cameraIndex: int | None = Field(default=None, ge=0)
+
+
+class CameraInfo(BaseModel):
+    index: int
+    previewBase64: str
 
 
 class CaptureResponse(BaseModel):
@@ -115,12 +123,12 @@ def load_image_file(image_path: str | None) -> tuple[np.ndarray, str]:
 # --------------------------------------------------------------------------- #
 # Camera: single snapshot
 # --------------------------------------------------------------------------- #
-def capture_single_frame() -> np.ndarray:
+def capture_single_frame(camera_index: int) -> np.ndarray:
     with _camera_lock:
-        cap = cv2.VideoCapture(CAMERA_INDEX)
+        cap = cv2.VideoCapture(camera_index)
         try:
             if not cap.isOpened():
-                raise RuntimeError(f"Could not open USB webcam at index {CAMERA_INDEX}")
+                raise RuntimeError(f"Could not open USB webcam at index {camera_index}")
 
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAPTURE_WIDTH)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAPTURE_HEIGHT)
@@ -239,6 +247,22 @@ def run_yolo_inference(image: np.ndarray, filename: str) -> dict:
 # --------------------------------------------------------------------------- #
 # Endpoints
 # --------------------------------------------------------------------------- #
+@app.get("/cameras", response_model=list[CameraInfo])
+def detect_cameras() -> list[CameraInfo]:
+    """Opens each camera once and returns a small preview, since OpenCV gives no camera names."""
+    found = []
+    for index in range(MAX_CAMERAS):
+        try:
+            frame = capture_single_frame(index)
+        except RuntimeError:
+            continue  # no camera at this index
+        height, width = frame.shape[:2]
+        preview = cv2.resize(frame, (320, round(height * 320 / width)), interpolation=cv2.INTER_AREA)
+        found.append(CameraInfo(index=index, previewBase64=encode_jpeg_base64(preview)))
+    log.info("Detected cameras: %s", [c.index for c in found])
+    return found
+
+
 @app.post("/capture", response_model=CaptureResponse)
 def capture(request: CaptureRequest | None = None) -> CaptureResponse:
     started = time.perf_counter()
@@ -251,16 +275,19 @@ def capture(request: CaptureRequest | None = None) -> CaptureResponse:
         frame, file_name = load_image_file(image_path)
         source = "FILE"
     else:
+        camera_index = CAMERA_INDEX
+        if request and request.cameraIndex is not None:
+            camera_index = request.cameraIndex
         try:
-            frame = capture_single_frame()
+            frame = capture_single_frame(camera_index)
         except RuntimeError as exc:
             log.error("Capture failed: %s", exc)
             raise HTTPException(
                 status_code=503,
-                detail=f"{exc}. Check the camera is plugged in, CAMERA_INDEX is right, "
+                detail=f"{exc}. Check the camera is plugged in, the right greenhouse camera is selected, "
                        f"and the terminal has camera permission (System Settings > Privacy & Security > Camera).",
             ) from exc
-        file_name = f"camera-{CAMERA_INDEX}-snapshot.jpg"
+        file_name = f"camera-{camera_index}-snapshot.jpg"
         source = "CAMERA"
 
     captured_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")

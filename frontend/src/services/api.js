@@ -157,3 +157,27 @@ export async function getDeviceEvents(limit = 100) {
 
   return handleResponse(response);
 }
+
+// cameraIndex is a camera number on the greenhouse computer, or null for its default
+export async function updateGreenhouseCamera(cameraIndex) {
+  const response = await fetch(`${API_BASE}/settings/greenhouse-camera`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json"
+    },
+    body: JSON.stringify({ cameraIndex })
+  });
+
+  return handleResponse(response);
+}
+
+// Cameras on the greenhouse computer, each with a small preview photo (no analysis)
+export async function detectGreenhouseCameras() {
+  const response = await fetch(`${API_BASE}/cameras`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store"
+  });
+
+  return handleResponse(response);
+}

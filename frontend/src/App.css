@@ -1190,3 +1190,99 @@
 .greenhouse-layout { display: grid; gap: 18px; max-width: 720px; }
 .setup-steps { padding-left: 24px; line-height: 1.7; }
 .history-notice { padding: 12px; border-radius: 8px; background: #f1f6f2; }
+
+/* CAMERA PICKER */
+
+.camera-picker .primary-button {
+  margin-top: 12px;
+}
+
+.camera-live {
+  margin-top: 16px;
+}
+
+.camera-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.camera-select select {
+  flex: 1;
+  min-width: 0;
+}
+
+.camera-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: none;
+  background: none;
+  color: #5f7166;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.button-hint {
+  margin: 6px 0 0;
+  color: #5f7166;
+  font-size: 12px;
+  text-align: center;
+}
+
+.camera-picker,
+.greenhouse-camera {
+  margin-top: 20px;
+}
+
+.greenhouse-camera + .primary-button {
+  margin-top: 0;
+}
+
+.camera-detect {
+  padding: 12px;
+  border: 1px solid #dfe8dd;
+  border-radius: 9px;
+  background: white;
+  color: #276749;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.camera-detect:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.camera-previews {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.camera-previews figure {
+  margin: 0;
+  padding: 6px;
+  border: 2px solid #dfe8dd;
+  border-radius: 9px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.camera-previews figure.selected {
+  border-color: #276749;
+}
+
+.camera-previews img {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+  margin-bottom: 4px;
+}

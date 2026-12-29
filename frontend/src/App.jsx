@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef} from "react";
+import { useState, useEffect } from "react";
 
 import {
   Sprout,
@@ -27,6 +27,8 @@ import PlantHealth from "./pages/PlantHealth";
 import Irrigation from "./pages/Irrigation";
 import HistoryPage from "./pages/History";
 import SettingsPage from "./pages/Settings";
+import GreenhouseCameraSelect from "./components/GreenhouseCameraSelect";
+import CameraPicker from "./components/CameraPicker";
 
 import {
   takeSnapshot,
@@ -39,10 +41,6 @@ import {
 import "./App.css";
 
 function App() {
-
-  const videoRef = useRef(null);
-const streamRef = useRef(null);
-const [cameraOpen, setCameraOpen] = useState(false);
 
   const [activePage, setActivePage] = useState("Overview");
 
@@ -102,82 +100,17 @@ useEffect(() => {
 
     }
   }
-  // Kamera açıldığında görüntüyü video alanına bağla.
-useEffect(() => {
-  if (cameraOpen && videoRef.current) {
-    videoRef.current.srcObject = streamRef.current;
-  }
-}, [cameraOpen]);
-
-// Sayfa kapanırken kamerayı serbest bırak.
-useEffect(() => {
-  return () => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-  };
-}, []);
-
-async function openCamera() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: true
-    });
-
-    streamRef.current = stream;
-    setCameraOpen(true);
-    setError("");
-  } catch (err) {
-    setError(`Kamera açılamadı: ${err.message}`);
-  }
-}
-
-function closeCamera() {
-  streamRef.current?.getTracks().forEach((track) => track.stop());
-  streamRef.current = null;
-  setCameraOpen(false);
-}
-
-function captureCamera() {
-  const video = videoRef.current;
-
-  if (!video || !video.videoWidth) {
-    setError("Kamera görüntüsü henüz hazır değil.");
-    return;
-  }
-
-  const canvas = document.createElement("canvas");
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-
-  const context = canvas.getContext("2d");
-  context.drawImage(video, 0, 0);
-
-  canvas.toBlob((blob) => {
-    if (!blob) {
-      setError("Fotoğraf çekilemedi.");
-      return;
-    }
-
-    const file = new File([blob], "camera.jpg", {
-      type: "image/jpeg"
-    });
-
-    // Mevcut fotoğraf yükleme fonksiyonunu kullan.
-    handleImageUpload({
-      target: {
-        files: [file],
-        value: ""
-      }
-    });
-  }, "image/jpeg", 0.9);
-
-  closeCamera();
-}
   async function handleImageUpload(event) {
   const file = event.target.files?.[0];
 
   // Aynı dosya tekrar seçilebilsin.
   event.target.value = "";
 
+  await analyzeFile(file);
+}
+
+// Used by both the file input and the camera picker.
+async function analyzeFile(file) {
   if (!file || loading) return;
 
   if (!file.type.startsWith("image/")) {
@@ -384,6 +317,11 @@ function captureCamera() {
                   </p>
                 )}
 
+                <GreenhouseCameraSelect
+                  disabled={loading}
+                  onError={setError}
+                />
+
                 <button
                   className="primary-button"
                   onClick={handleSnapshot}
@@ -400,8 +338,11 @@ function captureCamera() {
 
                   {loading
                     ? "Analyzing Plant..."
-                    : "Take New Snapshot"}
+                    : "Scan with Greenhouse Camera"}
                 </button>
+                <p className="button-hint">
+                  Takes a photo immediately with the camera selected above.
+                </p>
                 <PhotoGallery loading={loading} onAnalyze={(file) => handleImageUpload({ target: { files: [file], value: "" } })} />
                 <label className="primary-button" style={{ marginTop: "12px" }}>
   Fotoğraf seç
@@ -414,50 +355,12 @@ function captureCamera() {
     hidden
   />
 </label>
-<button
-  type="button"
-  className="primary-button"
-  onClick={openCamera}
-  disabled={loading || cameraOpen}
-  style={{ marginTop: "12px" }}
->
-  Kamerayı aç
-</button>
 
-{cameraOpen && (
-  <div style={{ marginTop: "16px" }}>
-    <video
-      ref={videoRef}
-      autoPlay
-      playsInline
-      muted
-      style={{
-        width: "100%",
-        maxHeight: "360px",
-        background: "#111",
-        objectFit: "contain"
-      }}
-    />
-
-    <button
-      type="button"
-      className="primary-button"
-      onClick={captureCamera}
-      disabled={loading}
-      style={{ marginTop: "12px" }}
-    >
-      Fotoğraf çek ve analiz et
-    </button>
-
-    <button
-      type="button"
-      onClick={closeCamera}
-      style={{ marginLeft: "12px" }}
-    >
-      Kamerayı kapat
-    </button>
-  </div>
-)}
+                <CameraPicker
+                  disabled={loading}
+                  onCapture={analyzeFile}
+                  onError={setError}
+                />
 
                 {error && (
                   <div className="error-message" role="alert">
