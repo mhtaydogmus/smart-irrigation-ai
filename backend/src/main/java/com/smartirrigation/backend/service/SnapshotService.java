@@ -64,7 +64,21 @@ public class SnapshotService {
     public SnapshotResult takeSnapshot() {
         return runScan(ScanTrigger.REST_API, null).orElseThrow(SystemBusyException::new);
     }
-    public SnapshotResult analyzeImage(byte[] image) {
+
+    /** The uploaded file's own name without any folder, cut to fit scan_results.file_name. For display only. */
+    private static String displayName(String originalName, String fallback) {
+        if (originalName == null) {
+            return fallback;
+        }
+        String name = originalName.substring(
+                Math.max(originalName.lastIndexOf('/'), originalName.lastIndexOf('\\')) + 1).trim();
+        if (name.isEmpty()) {
+            return fallback;
+        }
+        return name.length() > 255 ? name.substring(0, 255) : name;
+    }
+
+    public SnapshotResult analyzeImage(byte[] image, String originalName) {
     Optional<LockHandle> lock =
             systemStateService.tryAcquireLock("IMAGE_UPLOAD");
 
@@ -75,7 +89,8 @@ public class SnapshotService {
     try {
         // Fotoğrafı AI servisine gönder.
         String imageBase64 = Base64.getEncoder().encodeToString(image);
-        CaptureResponse capture = edgeVisionClient.analyzeImage(imageBase64);
+        CaptureResponse analyzed = edgeVisionClient.analyzeImage(imageBase64);
+        CaptureResponse capture = analyzed.withFileName(displayName(originalName, analyzed.fileName()));
 
         // Analiz edilen son görüntüyü kaydet.
         snapshotStore.save(capture);

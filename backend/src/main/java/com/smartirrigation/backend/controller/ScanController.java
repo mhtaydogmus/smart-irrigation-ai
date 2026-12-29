@@ -73,7 +73,7 @@ public class ScanController {
             );
         }
 
-        return snapshotService.analyzeImage(image.getBytes());
+        return snapshotService.analyzeImage(image.getBytes(), image.getOriginalFilename());
     }
 
     // Mevcut fotoğraf çekme işlemi.

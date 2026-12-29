@@ -81,7 +81,7 @@ export async function checkBackend() {
 // Seçilen fotoğrafı analiz için backend'e gönderir
 export async function analyzeImage(file) {
   const form = new FormData();
-  form.append("image", file, "image.jpg");
+  form.append("image", file, file.name || "image.jpg");
 
   const response = await fetch(`${API_BASE}/scans/image`, {
     method: "POST",

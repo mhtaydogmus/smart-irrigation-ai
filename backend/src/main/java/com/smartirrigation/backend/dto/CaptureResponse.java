@@ -16,6 +16,11 @@ public record CaptureResponse(
         int imageHeight,
         Instant capturedAt) {
 
+    public CaptureResponse withFileName(String newFileName) {
+        return new CaptureResponse(newFileName, stressDetected, stressType, confidence, inferenceSource, imageBase64,
+                imageWidth, imageHeight, capturedAt);
+    }
+
     @Override
     public String toString() {
         return "CaptureResponse[fileName=%s, stressDetected=%s, stressType=%s, confidence=%.3f, inferenceSource=%s, image=%dx%d, base64Length=%d, capturedAt=%s]"
