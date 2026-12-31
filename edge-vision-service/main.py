@@ -4,6 +4,8 @@ import os
 import re
 import threading
 import time
+import json
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,6 +21,7 @@ import zip_images
 # --------------------------------------------------------------------------- #
 SERVICE_DIR = Path(__file__).resolve().parent
 
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8080")
 CAPTURE_MODE = os.getenv("CAPTURE_MODE", "FOLDER").strip().upper()
 TEST_IMAGES_DIR = Path(os.getenv("TEST_IMAGES_DIR", SERVICE_DIR.parent / "test-images")).resolve()
 MODEL_PATH = Path(os.getenv("MODEL_PATH", SERVICE_DIR / "models" / "best.pt")).resolve()
@@ -216,14 +219,23 @@ def mock_inference(filename: str) -> dict:
         "inferenceSource": "mock",
     }
 
+def get_min_confidence() -> float:
+    """Reads the value saved on the Settings page (a fraction, 0.6 = 60%)."""
+    try:
+        with urllib.request.urlopen(f"{BACKEND_URL}/api/v1/settings", timeout=2) as response:
+            return float(json.load(response)["minConfidence"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        log.warning("Could not read minConfidence (%s), using 0.5", exc)
+        return 0.5
 
-def run_yolo_inference(image: np.ndarray, filename: str) -> dict:
+def run_yolo_inference(image: np.ndarray, filename: str) -> tuple[dict, np.ndarray]:
     model = get_model()
     if model is None:
         log.warning("No model at %s, using mock inference for '%s'", MODEL_PATH, filename)
-        return mock_inference(filename)
+        return mock_inference(filename), image          # mock has no boxes to draw
 
     result = model.predict(image, verbose=False)[0]
+    #annotated = image
     if getattr(result, "probs", None) is not None:
         class_id = int(result.probs.top1)
         confidence = float(result.probs.top1conf)
@@ -231,8 +243,10 @@ def run_yolo_inference(image: np.ndarray, filename: str) -> dict:
         best = int(result.boxes.conf.argmax())
         class_id = int(result.boxes.cls[best])
         confidence = float(result.boxes.conf[best])
+        visible = result[result.boxes.conf >= get_min_confidence()]
+        annotated = visible.plot(line_width=2)
     else:
-        return {"stressDetected": False, "stressType": "healthy", "confidence": 0.0, "inferenceSource": "model"}
+        return {"stressDetected": False, "stressType": "healthy", "confidence": 0.0, "inferenceSource": "model"}, image
 
     class_name = str(result.names[class_id]).strip().lower()
     stress_type = STRESS_LABELS.get(class_name, class_name)
@@ -241,7 +255,7 @@ def run_yolo_inference(image: np.ndarray, filename: str) -> dict:
         "stressType": stress_type,
         "confidence": round(confidence, 4),
         "inferenceSource": "model",
-    }
+    }, annotated
 
 
 # --------------------------------------------------------------------------- #
@@ -292,8 +306,8 @@ def capture(request: CaptureRequest | None = None) -> CaptureResponse:
 
     captured_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     resized = resize_preserving_aspect(frame)
-    detection = run_yolo_inference(resized, file_name)
-    image_b64 = encode_jpeg_base64(resized)
+    detection, annotated = run_yolo_inference(resized, file_name)
+    image_b64 = encode_jpeg_base64(annotated)
 
     h, w = resized.shape[:2]
     log.info(
@@ -339,13 +353,13 @@ def analyze_image(request: ImageRequest) -> CaptureResponse:
 
     # Resize the photo for the model and analyse it.
     resized = resize_preserving_aspect(frame)
-    detection = run_yolo_inference(resized, "uploaded-image.jpg")
+    detection, annotated = run_yolo_inference(resized, "uploaded-image.jpg")
 
     height, width = resized.shape[:2]
 
     return CaptureResponse(
         fileName="uploaded-image.jpg",
-        imageBase64=encode_jpeg_base64(resized),
+        imageBase64=encode_jpeg_base64(annotated),
         imageWidth=width,
         imageHeight=height,
         capturedAt=datetime.now(timezone.utc)
